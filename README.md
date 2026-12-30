@@ -1,109 +1,100 @@
-# Road Hazard Detection
+# RoadIntel AI
 
-[![tests](https://github.com/VivekVagale/road-hazard/actions/workflows/tests.yml/badge.svg)](https://github.com/VivekVagale/road-hazard/actions/workflows/tests.yml)
+[![tests](https://github.com/LaxmanM1309/RoadIntel-AI/actions/workflows/tests.yml/badge.svg)](https://github.com/LaxmanM1309/RoadIntel-AI/actions/workflows/tests.yml)
 
-Finds **potholes and road cracks** in road images and dashcam / helmet-cam
-video, using a YOLO11 detector fine-tuned on **7,706 real Indian road images**
-(RDD2022, India subset).
+An open-source road damage inspection and benchmarking extension built on [Vivek Vagale's road-hazard](https://github.com/VivekVagale/road-hazard). It uses the upstream YOLO11n model to detect potholes and three categories of road cracks. This fork adds AI-assisted inspection analytics, correctness testing, performance evaluation and a reproducible local serving workflow.
 
-**Live demo: https://vivekvagale.github.io/road-hazard/** : runs in your
-browser (ONNX + WebAssembly, 10 MB). Flip through the sample roads, paste a
-photo (Ctrl+V), drag and drop a photo or video, or open it on a phone and point
-the camera at a road. **Save** downloads the marked-up photo with a branded
-footer listing what was found.
+## Extension features
 
-**Report a hazard** (public awareness): the app reads the photo's GPS and
-capture time from its EXIF data (phones and most dashcams write them), turns
-the coordinates into "road, area, city" with OpenStreetMap, tags that city's
-civic body and traffic police on X (from `web/authorities.json`, editable,
-marked "check before posting"), and writes a ready-to-post caption with the
-location, date, counts and hashtags, counted against X's 280 limit. On phones,
-**Share** sends the photo and caption straight to X, Instagram or WhatsApp;
-on desktop, **Post on X** opens a pre-filled post. As soon as something is
-found, the caption also appears in the sidebar with **Copy caption**. Nothing
-is posted automatically: a person always reviews the tags and the photo first.
+- Three levels of **visual image coverage** (low, moderate and high) calculated from clipped bounding boxes. These are heuristic categories affected by perspective and camera distance.
+- Rolling metrics over up to 100 recent browser detections, including median and p95 pipeline latency and estimated processing throughput.
+- Per-frame CSV report containing damage type, confidence, image coverage and visual severity.
+- A Python NMS challenge evaluator with a deliberately incorrect baseline, shared correctness fixtures and regression tests against the JavaScript NMS actually used by the browser.
+- ONNX CPU benchmark with repeated trials, stage-level latency, two confidence thresholds and a JSON report.
+- Docker static web serving and GitHub Actions for Python and JavaScript tests.
 
-Fixing one training mistake (early stopping on a noisy validation set) raised
-mAP@0.5 from 0.267 to 0.386, a 44% gain, with no model change. A 3.6x bigger
-model (YOLO11s) did **not** do better: the limit here is data, not model size.
+## Verification and measured results
 
-## Results (held-out test split, 775 images)
+| Check | Result |
+|---|---:|
+| Automated tests in audit | 44/44 (15 Python + 29 JavaScript) |
+| Shared NMS correctness cases | 13/13 in each language |
+| Deliberately class-blind baseline | 11/13 |
+| Controlled CPU inference benchmark | 12 images × 3 repeats = 36 measured runs |
+| Repeatable prediction counts | 12/12 images |
+| Median CPU pipeline latency (audit) | 151.000 ms |
+| P95 CPU pipeline latency (audit) | 264.408 ms |
+| Median CPU inference latency (audit) | 130.631 ms |
+| Median CPU postprocessing latency (audit) | 0.433 ms |
+| Estimated CPU pipeline throughput (audit) | 6.344 images/s |
 
-| Model | Params | mAP@0.5 | mAP@0.5:0.95 | Pothole AP@0.5 | Alligator crack | Longitudinal crack | Transverse crack | Inference |
-|---|---|---|---|---|---|---|---|---|
-| YOLO11n, first run (stopped early at epoch 40) | 2.6M | 0.267 | 0.106 | 0.323 | 0.534 | 0.195 | 0.016 | 3.0 ms/img (RTX 4060) |
-| **YOLO11n, 50 epochs (live demo)** | 2.6M | **0.386** | **0.164** | **0.429** | **0.673** | **0.308** | **0.133** | 2.9 ms/img (RTX 4060) |
-| YOLO11s, checkpoint picked on validation (epoch 32) | 9.4M | 0.299 | 0.133 | 0.293 | 0.591 | 0.249 | 0.065 | 5.9 ms/img (RTX 4060) |
-| YOLO11s, final epoch 50 * | 9.4M | 0.379 | 0.175 | 0.370 | 0.661 | 0.356 | 0.128 | 5.9 ms/img (RTX 4060) |
-| YOLO11n, final epoch 50 * | 2.6M | 0.392 | 0.167 | 0.438 | 0.693 | 0.304 | 0.133 | 2.9 ms/img (RTX 4060) |
+The updated version also passed a Chromium smoke test with the real ONNX model, sample switching, CSV export, confidence adjustment and timing reset. Audit measurements used ONNX Runtime 1.32.0 on an AMD EPYC 9V74 Linux environment with one intra-op thread and three warm-up runs. See the [measured JSON report](benchmarks/results/audit_cpu.json) for exact settings and all per-image prediction counts. Browser/WASM and Python/CPU timings are distinct.
 
-\* Final-epoch rows were scored on the test set *after* the "best" checkpoints,
-to investigate why YOLO11s looked worse. Picking a checkpoint by its test score
-would be test-set peeking, so both are shown. What they show: with only 775
-validation images, validation mAP is too noisy to pick checkpoints (YOLO11s's
-"best" epoch 32 scores 0.30 on test, its final epoch 0.38), the same problem that
-broke early stopping. The fix is a larger validation set or k-fold validation.
+An earlier Windows run of the benchmark with 12 fixtures measured 1.8722 ms median and 1.9902 ms p95 on 225 synthetic boxes over 30 trials. The benchmark now contains an additional regression fixture and a numerical robustness fix, so repeat it to measure the current version.
 
-## Run it
+## Quick start
+
+Prerequisites: Python 3.11+, a current browser, and Node.js for JavaScript tests. Keep the pretrained model in the ignored local directory `web/models/`. The model used here is from the upstream deployment; its embedded licence is AGPL-3.0. The MIT source licence is preserved. Review model terms before redistribution or other deployment; the command below obtains a local copy directly from its original host.
+
+PowerShell:
 
 ```powershell
-uv venv --python 3.11 .venv
-.venv\Scripts\activate
-uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-uv pip install -r requirements.txt
-
-python -m src.download                          # India.zip only (527 MB of the 13 GB archive), resumable
-python -m src.prepare                           # VOC XML -> YOLO labels, block split 80/10/10
-python -m src.train --model yolo11n.pt          # ~50 min on an RTX 4060
-python -m src.train --model yolo11s.pt
-streamlit run app.py                            # test images, uploads, or a video clip
-python -m src.export_web                        # ONNX for the browser demo in web/
-python -m pytest
+New-Item -ItemType Directory -Force web/models
+curl.exe -fL "https://vivekvagale.github.io/road-hazard/models/yolo11n.onnx" -o "web/models/yolo11n.onnx"
+Get-FileHash web/models/yolo11n.onnx -Algorithm SHA256
+python -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
-## How it works
+Model SHA-256 used in the audit: `a93a8e1735aaf6cd502d13be54684b6335eb8cca1eec270d053e43550531e1f9`. If the upstream model changes, verify its metadata and compatibility before using it. Open http://localhost:8000. Internet access is needed for the browser's ONNX Runtime Web CDN assets on first load. New inspection features appear below the detector.
+
+### Docker
+
+With the model already at `web/models/yolo11n.onnx`:
+
+```sh
+docker build -t roadintel-ai .
+docker run --rm --name roadintel-container -p 127.0.0.1:8000:8000 roadintel-ai
+```
+
+The container serves static assets. ONNX inference executes on the client in the browser. The Docker image is intended for local development; do not publish a model-containing image without checking the model's distribution terms.
+
+### Test and benchmark
+
+```sh
+python -m pip install pytest
+python -m pytest tests -q
+node --test tests/inspection.test.cjs
+python benchmarks/benchmark.py
+python benchmarks/benchmark.py --candidate baseline
+```
+
+The baseline exits with status 1 by design. Optional repeatable real-image inference benchmark:
+
+```sh
+python -m pip install numpy pillow onnxruntime
+python benchmarks/inference_benchmark.py --output benchmarks/results/local_cpu.json
+```
+
+## Architecture and limitations
 
 ```mermaid
-flowchart LR
-    A[RDD2022 archive 13 GB] -->|HTTP range requests| B[India.zip 527 MB]
-    B --> C[prepare.py<br/>VOC XML to YOLO txt<br/>4 classes, block split]
-    C --> D[YOLO11 COCO-pretrained<br/>fine-tuned 50 epochs]
-    D --> E[best.pt]
-    E --> F[test split: mAP per class]
-    E --> G[Streamlit app<br/>image / video]
+flowchart TD
+    A[Image or video] --> B[Letterbox preprocessing]
+    B --> C[YOLO11 ONNX]
+    C --> D[Decode and class-aware NMS]
+    D --> E[Inspection report and CSV]
+    D --> F[Rolling pipeline metrics]
+    G[Shared NMS fixtures] --> D
+    G --> H[Python benchmark]
 ```
 
-- **Classes:** D00 longitudinal crack, D10 transverse crack, D20 alligator crack, D40 pothole.
-- **Block split:** frames come from continuous drives, so neighbouring images
-  show the same damage. Images are split in blocks of 25 consecutive frames,
-  so near-duplicates cannot sit in both train and test.
-- **Images with no damage are kept** (58% of the data) so the model learns what a normal road looks like.
+Decreasing confidence from 0.25 to 0.10 yielded 30 vs 56 retained predictions across 12 sample images in the controlled CPU evaluation. These counts do not measure precision or recall. Difficult imagery such as water-filled potholes and rural road surfaces can yield false negatives or oversized boxes. This tool is a prototype for inspection assistance, with no guarantee of road safety or physical pothole severity.
 
-The browser demo (`web/index.html`) re-implements YOLO's pre- and
-post-processing in JavaScript: letterbox resize to 640, then decode the
-[1, 8, 8400] output (box + 4 class scores per candidate) and non-maximum
-suppression. It matches the Python predictions on the same image.
+See [verification details and interview notes](docs/ROADINTEL.md). The original training pipeline, geotagging, model, results and sample imagery are from the upstream project; the original author's reported mAP and training gains are not results of this extension. See the [upstream README](https://github.com/VivekVagale/road-hazard#readme) for dataset preparation, training and original evaluation, and the [upstream demo](https://vivekvagale.github.io/road-hazard/) for the original interface.
 
-Design decisions and trade-offs: [docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md).
+## Attribution
 
-## Limits
-
-- No bike-mounted footage yet: RDD India was shot from a car. The viewpoint
-  from a motorcycle is lower and shakier.
-- Speed breakers and debris are not in RDD.
-- Transverse cracks have only 57 training boxes; that class is unreliable.
-- Rough village roads are missed. On a windshield photo of a broken rural
-  road the best score was 0.04 at every input size (640/960/1280): the
-  training photos are mostly paved roads, so this is a data gap, not a bug.
-  The app says so when it finds nothing. Fix: train with more RDD2022
-  countries (China motorbike, Czech, US, Japan).
-
-## Data
-
-Arya, D., Maeda, H., Ghosh, S. K., Toshniwal, D., & Sekimoto, Y. (2022).
-*RDD2022: A multi-national image dataset for automatic road damage detection.*
-figshare, CC BY 4.0. Downloaded by the code, not redistributed here.
-
-## Author
-
-**Vivek Vagale** - [@VivekVagale](https://github.com/VivekVagale)
+- Original code by Vivek Vagale, under the retained [MIT licence](LICENSE).
+- Ultralytics YOLO11 model, with AGPL-3.0 licence identified in ONNX metadata. See [Ultralytics licensing](https://www.ultralytics.com/license).
+- RDD2022 sample images by Arya, Maeda, Ghosh, Toshniwal and Sekimoto ([dataset](https://doi.org/10.6084/m9.figshare.21431547), CC BY 4.0). Samples retained from the upstream source. No full dataset is included.
+- RoadIntel extension integrated and validated by Laxman M with AI-assisted implementation.

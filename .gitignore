@@ -13,3 +13,6 @@ logs/
 
 # built by `python -m src.export_web`; published on the gh-pages branch
 web/models/
+
+# Generated or downloaded model files
+*.onnx

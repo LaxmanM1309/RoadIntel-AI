@@ -1,0 +1,20 @@
+{
+  "passed": 11,
+  "total": 13,
+  "failures": {
+    "different damage": {
+      "expected": [
+        0,
+        1
+      ],
+      "actual": "[0]"
+    },
+    "mixed": {
+      "expected": [
+        2,
+        1
+      ],
+      "actual": "[2]"
+    }
+  }
+}

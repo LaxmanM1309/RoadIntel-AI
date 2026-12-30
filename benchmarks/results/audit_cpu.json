@@ -1,0 +1,170 @@
+{
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "processor": "AMD EPYC 9V74 80-Core Processor",
+    "onnxruntime": "1.32.0",
+    "provider": "CPUExecutionProvider",
+    "intra_op_threads": 1
+  },
+  "model_sha256": "a93a8e1735aaf6cd502d13be54684b6335eb8cca1eec270d053e43550531e1f9",
+  "sample_images": 12,
+  "warmup_runs": 3,
+  "repeats_per_image": 3,
+  "measured_runs": 36,
+  "confidence": 0.25,
+  "nms_iou": 0.45,
+  "timing": {
+    "preprocessing": {
+      "median_ms": 17.231,
+      "p95_ms": 38.385
+    },
+    "inference": {
+      "median_ms": 130.631,
+      "p95_ms": 234.929
+    },
+    "postprocessing": {
+      "median_ms": 0.433,
+      "p95_ms": 1.332
+    },
+    "pipeline": {
+      "median_ms": 151.0,
+      "p95_ms": 264.408
+    }
+  },
+  "estimated_pipeline_throughput_per_s": 6.344,
+  "consistent_prediction_counts": 12,
+  "prediction_counts_by_threshold": {
+    "0.25": {
+      "candidates": 133,
+      "retained": 30
+    },
+    "0.10": {
+      "candidates": 450,
+      "retained": 56
+    }
+  },
+  "per_image": {
+    "01.jpg": {
+      "0.25": {
+        "candidates": 11,
+        "retained": 2
+      },
+      "0.10": {
+        "candidates": 24,
+        "retained": 2
+      }
+    },
+    "02.jpg": {
+      "0.25": {
+        "candidates": 1,
+        "retained": 1
+      },
+      "0.10": {
+        "candidates": 7,
+        "retained": 1
+      }
+    },
+    "03.jpg": {
+      "0.25": {
+        "candidates": 8,
+        "retained": 1
+      },
+      "0.10": {
+        "candidates": 27,
+        "retained": 2
+      }
+    },
+    "04.jpg": {
+      "0.25": {
+        "candidates": 11,
+        "retained": 5
+      },
+      "0.10": {
+        "candidates": 63,
+        "retained": 8
+      }
+    },
+    "05.jpg": {
+      "0.25": {
+        "candidates": 2,
+        "retained": 1
+      },
+      "0.10": {
+        "candidates": 19,
+        "retained": 4
+      }
+    },
+    "06.jpg": {
+      "0.25": {
+        "candidates": 3,
+        "retained": 1
+      },
+      "0.10": {
+        "candidates": 9,
+        "retained": 1
+      }
+    },
+    "07.jpg": {
+      "0.25": {
+        "candidates": 0,
+        "retained": 0
+      },
+      "0.10": {
+        "candidates": 1,
+        "retained": 1
+      }
+    },
+    "08.jpg": {
+      "0.25": {
+        "candidates": 17,
+        "retained": 3
+      },
+      "0.10": {
+        "candidates": 43,
+        "retained": 3
+      }
+    },
+    "09.jpg": {
+      "0.25": {
+        "candidates": 4,
+        "retained": 2
+      },
+      "0.10": {
+        "candidates": 38,
+        "retained": 6
+      }
+    },
+    "10.jpg": {
+      "0.25": {
+        "candidates": 8,
+        "retained": 1
+      },
+      "0.10": {
+        "candidates": 16,
+        "retained": 1
+      }
+    },
+    "11.jpg": {
+      "0.25": {
+        "candidates": 46,
+        "retained": 9
+      },
+      "0.10": {
+        "candidates": 143,
+        "retained": 21
+      }
+    },
+    "12.jpg": {
+      "0.25": {
+        "candidates": 22,
+        "retained": 4
+      },
+      "0.10": {
+        "candidates": 60,
+        "retained": 6
+      }
+    }
+  },
+  "note": "Timing excludes model initialization, alternate threshold, browser rendering and camera capture. Counts do not establish correctness or model accuracy."
+}

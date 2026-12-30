@@ -1,0 +1,12 @@
+{
+  "passed": 13,
+  "total": 13,
+  "failures": {},
+  "synthetic_nms": {
+    "boxes": 225,
+    "kept": 32,
+    "runs": 30,
+    "median_ms": 2.83863,
+    "p95_ms": 3.453101
+  }
+}

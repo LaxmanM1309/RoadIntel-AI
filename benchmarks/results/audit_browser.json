@@ -1,0 +1,19 @@
+{
+  "environment": "Headless Chromium, development Linux, ONNX Runtime Web 1.20.1",
+  "cdn_assets": "Cached locally from npm and served to the browser test; unchanged upstream runtime version",
+  "reduced_motion": true,
+  "checks": {
+    "model_and_sample_01": "pass",
+    "sample_01_detection_count": 2,
+    "sample_01_csv": [
+      {"id": 1, "type": "pothole", "confidence": 0.5034, "area_percent": 0.7709, "visual_severity": "Low"},
+      {"id": 2, "type": "pothole", "confidence": 0.3716, "area_percent": 0.3287, "visual_severity": "Low"}
+    ],
+    "sample_02_switch": "pass",
+    "sample_02_detection_count": 1,
+    "confidence_slider": "pass",
+    "timing_reset": "pass",
+    "javascript_page_errors": 0
+  },
+  "limitations": "No camera, video, social share or normal animation coverage. Docker image not rebuilt in this environment."
+}

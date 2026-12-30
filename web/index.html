@@ -230,14 +230,20 @@
   </div>
   <video id="vid" playsinline muted></video>
 
-  <div class="about">
+  <section class="card" style="margin-top:16px;padding:16px" aria-label="RoadIntel inspection analytics">
+<h2>RoadIntel inspection analytics</h2><p>Visual severity is based on bounding-box image coverage, not physical depth or road safety.</p>
+<p id="riSummary">Run a detection to begin.</p><p id="riTiming"></p>
+<button id="riExport" disabled>Export inspection CSV</button>
+<button id="riReset">Reset timing history</button>
+</section>
+<div class="about">
     <div class="stat"><b>0.386</b><span>mAP@0.5, 775 test images</span></div>
     <div class="stat"><b>0.43</b><span>pothole AP@0.5</span></div>
     <div class="stat"><b>+44%</b><span>from one training fix</span></div>
     <div class="stat"><b>10 MB</b><span>model, runs offline</span></div>
     <div class="credit">Samples are held-out test images from <a href="https://doi.org/10.6084/m9.figshare.21431547">RDD2022</a>
       (Arya et al., CC BY 4.0), India subset. Photos and frames never leave your device.
-      Code and results: <a href="https://github.com/VivekVagale/road-hazard">github.com/VivekVagale/road-hazard</a> · by Vivek Vagale</div>
+      Code and results: <a href="https://github.com/VivekVagale/road-hazard">github.com/VivekVagale/road-hazard</a> · original by Vivek Vagale; RoadIntel inspection extension</div>
   </div>
 </main>
 
@@ -271,6 +277,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script src="inspection.js"></script>
 <script>
 const NAMES = ["longitudinal crack", "transverse crack", "alligator crack", "pothole"];
 const COLORS = () => [0, 1, 2, 3].map((i) => getComputedStyle(document.documentElement).getPropertyValue(`--c${i}`).trim());
@@ -298,29 +305,19 @@ function letterbox(src, w, h) {
   return { tensor: new ort.Tensor("float32", t, [1, 3, SIZE, SIZE]), scale, px, py };
 }
 
-function iou(a, b) {
-  const x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]), x2 = Math.min(a[2], b[2]), y2 = Math.min(a[3], b[3]);
-  const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
-  return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter);
-}
-
 // Output is [1, 4 + classes, 8400]: box centre/size then one score per class, for 8400 candidate boxes.
-function decode(out, lb, w, h) {
+function decode(out, lb, w, h, confidence = conf) {
   const [, rows, n] = out.dims, d = out.data, boxes = [];
   for (let i = 0; i < n; i++) {
     let best = 0, cls = -1;
     for (let c = 4; c < rows; c++) if (d[c * n + i] > best) { best = d[c * n + i]; cls = c - 4; }
-    if (best < conf) continue;
+    if (best < confidence || cls < 0) continue;
     const cx = d[i], cy = d[n + i], bw = d[2 * n + i], bh = d[3 * n + i];
     const x1 = (cx - bw / 2 - lb.px) / lb.scale, y1 = (cy - bh / 2 - lb.py) / lb.scale;
     const x2 = (cx + bw / 2 - lb.px) / lb.scale, y2 = (cy + bh / 2 - lb.py) / lb.scale;
     boxes.push({ box: [Math.max(0, x1), Math.max(0, y1), Math.min(w, x2), Math.min(h, y2)], score: best, cls });
   }
-  // non-maximum suppression per class: keep the best box, drop overlapping duplicates
-  boxes.sort((a, b) => b.score - a.score);
-  const keep = [];
-  for (const b of boxes) if (!keep.some((k) => k.cls === b.cls && iou(k.box, b.box) > 0.45)) keep.push(b);
-  return keep;
+  return RoadInspection.nms(boxes, 0.45);
 }
 
 function drawFrame(src, w, h) {
@@ -412,9 +409,9 @@ function animate(ms, token, fn) {
 async function detectStill(src, w, h) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || document.visibilityState !== "visible";
   if (calm) return detect(src, w, h);
-  const token = ++scanToken, t0 = performance.now();
+  const token = ++scanToken, t0 = performance.now(), confidence = conf;
   const lb = letterbox(src, w, h);
-  const result = session.run({ images: lb.tensor }).then((r) => ({ dets: decode(r.output0, lb, w, h), ms: performance.now() - t0 }));
+  const result = session.run({ images: lb.tensor }).then((r) => ({ dets: decode(r.output0, lb, w, h, confidence), ms: performance.now() - t0 }));
   $("empty").classList.add("hidden");
   $("timing").innerHTML = "<b>Scanning…</b>";
   if (!(await animate(850, token, (t) => drawScan(src, w, h, t)))) return;
@@ -445,21 +442,36 @@ async function updateShareCard(dets) {
   $("copyMsg").textContent = "";
 }
 
+const riTimes = []; let riRows = [];
+$("riReset").onclick = () => {riTimes.length=0; $("riTiming").textContent="Timing history reset.";};
+$("riExport").onclick = () => {
+  const url=URL.createObjectURL(new Blob([RoadInspection.csv(riRows)],{type:"text/csv"}));
+  const a=document.createElement("a"); a.href=url; a.download="roadintel-inspection.csv"; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function finish(dets, ms) {
+  riRows=RoadInspection.report(dets,cv.width,cv.height,NAMES);
+  const counts=["Low","Moderate","High"].map(level=>`${level}: ${riRows.filter(r=>r.level===level).length}`);
+  $("riSummary").textContent=counts.join(" | "); $("riExport").disabled=false;
+  if(Number.isFinite(ms)&&ms>0){riTimes.push(ms);if(riTimes.length>100)riTimes.shift();}
+  const stats=RoadInspection.summarize(riTimes);
+  if(stats)$("riTiming").textContent=`${stats.count} recent detections | median ${stats.median.toFixed(2)} ms | P95 ${stats.p95.toFixed(2)} ms | estimated processing throughput ${stats.fps.toFixed(2)} frames/s`;
+
   lastDets = dets; $("save").disabled = false; $("report").disabled = false;
   updateShareCard(dets);
   $("empty").classList.add("hidden");
   const label = source === "sample" ? `Sample ${sampleIdx + 1} of ${N_SAMPLES}` : source === "camera" ? "Live camera" : source;
-  $("timing").innerHTML = `<b>${label}</b> · ${dets.length} found · model ${Math.round(ms)} ms`;
+  $("timing").textContent = `${label} · ${dets.length} found · pipeline ${Math.round(ms)} ms`;
 }
 
 async function detect(src, w, h) {
-  const t0 = performance.now();
+  const token = ++scanToken, t0 = performance.now(), confidence = conf;
   const lb = letterbox(src, w, h);
   const out = (await session.run({ images: lb.tensor })).output0;
-  const dets = decode(out, lb, w, h);
+  if (token !== scanToken) return;
+  const dets = decode(out, lb, w, h, confidence);
+  const ms = performance.now() - t0;
   draw(src, w, h, dets);
-  finish(dets, performance.now() - t0);
+  finish(dets, ms);
   return dets;
 }
 
@@ -476,7 +488,9 @@ function loadImage(url) {
 
 async function showImage(url) {
   stopLoops();
+  const token = scanToken;
   const img = await loadImage(url);
+  if (token !== scanToken) return;
   current = img;
   await detectStill(img, img.naturalWidth, img.naturalHeight);
 }
@@ -599,8 +613,16 @@ async function save() {
 }
 $("save").onclick = save;
 
+let loopGeneration = 0;
 function stopLoops() {
   looping = false;
+  ++loopGeneration;
+  ++scanToken;
+  current = null;
+  riRows = [];
+  $("riExport").disabled = true;
+  $("riSummary").textContent = "Waiting for a new detection.";
+
   if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
   $("vid").pause();
   $("tCam").classList.remove("on");
@@ -608,8 +630,9 @@ function stopLoops() {
 
 async function loop() {
   const v = $("vid");
+  const generation = ++loopGeneration;
   looping = true; current = v;
-  while (looping && !v.ended) {
+  while (looping && generation === loopGeneration && !v.ended) {
     if (v.readyState >= 2) await detect(v, v.videoWidth, v.videoHeight);
     await new Promise((r) => requestAnimationFrame(r));
   }
